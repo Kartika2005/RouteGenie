@@ -1,0 +1,86 @@
+# RouteGenie — Build Walkthrough
+
+## What Was Built
+
+A full-stack **multi-agent AI mobility system** that takes natural-language queries like *"Reach Mumbai Airport tomorrow 7 AM cheapest"* and returns optimized travel recommendations comparing 11+ transport options across Mumbai.
+
+---
+
+## Architecture
+
+```mermaid
+graph TD
+    A["🗣️ User Query"] --> B["🧠 Planner Agent"]
+    B --> C["🚕 Ride Agent"]
+    B --> D["🚇 Public Transport Agent"]
+    B --> E["🚦 Traffic Agent"]
+    B --> F["⚡ Surge Agent"]
+    C --> G["📊 Optimizer Agent"]
+    D --> G
+    E --> G
+    F --> G
+    G --> H["⭐ Recommendation"]
+    H --> I["📋 Booking Agent"]
+    I --> J["🔔 Reminder Agent"]
+```
+
+---
+
+## Backend (FastAPI)
+
+| Component | Files | Description |
+|-----------|-------|-------------|
+| **Tools** | 7 simulators | Maps, Uber/Ola, Metro, Bus, Train, Weather, AQI |
+| **Agents** | 8 agents | Planner, Ride, Public Transport, Traffic, Surge, Optimizer, Booking, Reminder |
+| **ML Models** | 2 models | Surge prediction, Traffic delay prediction |
+| **Risk Engine** | 1 module | Multi-factor risk scoring |
+| **API** | 6 endpoints | `/plan-trip`, `/book`, `/surge-forecast`, `/trip/{id}`, `/trips`, `/health` |
+
+---
+
+## Frontend (React + Vite)
+
+Premium dark glassmorphic dashboard with:
+- NL query input with example chips
+- Agent animation during processing
+- Environment strip (weather, traffic, surge, rain)
+- Top pick cards (Cheapest / Fastest / Best Balanced)
+- Surge forecast chart (15-min intervals)
+- Route cards with multi-modal segments
+- Booking modal + confirmation flow
+
+---
+
+## Verified Flow
+
+````carousel
+![Landing page with NL query input and example chips](/Users/kartika/.gemini/antigravity/brain/920d15ac-6563-4230-b32a-00e3a0055f5b/landing_page_1771945155470.png)
+<!-- slide -->
+![Results: environment strip, departure banner, top picks, surge chart](/Users/kartika/.gemini/antigravity/brain/920d15ac-6563-4230-b32a-00e3a0055f5b/results_page_top_1771945173759.png)
+<!-- slide -->
+![Booking confirmation modal with ride details](/Users/kartika/.gemini/antigravity/brain/920d15ac-6563-4230-b32a-00e3a0055f5b/booking_modal_1771945223796.png)
+<!-- slide -->
+![Booking confirmed with ID, cost, time, and departure](/Users/kartika/.gemini/antigravity/brain/920d15ac-6563-4230-b32a-00e3a0055f5b/booking_confirmation_final_1771946101706.png)
+````
+
+---
+
+## Demo Recording
+
+![End-to-end flow: query → results → booking](/Users/kartika/.gemini/antigravity/brain/920d15ac-6563-4230-b32a-00e3a0055f5b/frontend_verification_1771945139245.webp)
+
+---
+
+## How To Run
+
+```bash
+# Backend
+cd /Users/kartika/Documents/projects/RouteGenie
+pip install -r requirements.txt
+python -m uvicorn main:app --port 8000
+
+# Frontend
+cd frontend
+npm install
+npm run dev
+```
