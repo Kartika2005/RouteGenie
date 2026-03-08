@@ -1,90 +1,97 @@
 """
-RouteGenie — Weather Simulator
-Simulates weather conditions affecting travel decisions.
+RouteGenie — Weather Data Fetcher
+Fetches real-time weather conditions from Open-Meteo.
 """
 
-import random
+import json
+import urllib.request
+import urllib.parse
 from datetime import datetime
 
+# Default to Mumbai coords if we aren't passing specific ones
+MUMBAI_LAT = 19.0760
+MUMBAI_LON = 72.8777
 
 def get_weather(departure_time: datetime | None = None) -> dict:
-    """
-    Simulate current/forecasted weather for Mumbai.
-    Weather affects traffic, surge pricing, and reliability.
-    """
-    hour = (departure_time or datetime.now()).hour
     month = (departure_time or datetime.now()).month
-
-    # Mumbai monsoon: June–September
     is_monsoon = 6 <= month <= 9
 
-    if is_monsoon:
-        conditions = random.choices(
-            ["heavy_rain", "rain", "drizzle", "cloudy", "overcast"],
-            weights=[25, 30, 20, 15, 10],
-            k=1
-        )[0]
-        rain_probability = random.uniform(0.5, 0.95)
-        humidity = random.uniform(80, 98)
-        temp = random.uniform(24, 30)
-    else:
-        conditions = random.choices(
-            ["clear", "partly_cloudy", "cloudy", "haze", "drizzle"],
-            weights=[40, 25, 15, 15, 5],
-            k=1
-        )[0]
-        rain_probability = random.uniform(0.0, 0.2)
-        humidity = random.uniform(40, 75)
-
-        # Winter (Dec–Feb) vs Summer (Mar–May)
-        if 12 <= month or month <= 2:
-            temp = random.uniform(18, 28)
+    url = f"https://api.open-meteo.com/v1/forecast?latitude={MUMBAI_LAT}&longitude={MUMBAI_LON}&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,visibility,wind_speed_10m"
+    try:
+        req = urllib.request.Request(url, headers={'User-Agent': 'RouteGenie/1.0'})
+        with urllib.request.urlopen(req, timeout=5) as response:
+            data = json.loads(response.read().decode())
+        current = data.get("current", {})
+        
+        temp = current.get("temperature_2m", 25.0)
+        humidity = current.get("relative_humidity_2m", 60)
+        precip = current.get("precipitation", 0.0)
+        weather_code = current.get("weather_code", 0)
+        visibility = current.get("visibility", 10000) / 1000.0  # in km
+        wind_speed = current.get("wind_speed_10m", 10.0)
+        
+        # WMO Weather interpretation codes
+        if weather_code in [0]:
+            conditions = "clear"
+            cond_label = "Clear Sky"
+            rain_prob = 0.0
+        elif weather_code in [1, 2, 3]:
+            conditions = "cloudy"
+            cond_label = "Partly Cloudy"
+            rain_prob = 0.1
+        elif weather_code in [45, 48]:
+            conditions = "fog"
+            cond_label = "Fog"
+            rain_prob = 0.0
+        elif weather_code in [51, 53, 55, 56, 57]:
+            conditions = "drizzle"
+            cond_label = "Light Drizzle"
+            rain_prob = 0.3
+        elif weather_code in [61, 63, 65, 66, 67]:
+            conditions = "rain"
+            cond_label = "Rain"
+            rain_prob = 0.7
+        elif weather_code in [80, 81, 82]:
+            conditions = "heavy_rain"
+            cond_label = "Heavy Rain"
+            rain_prob = 0.9
+        elif weather_code in [95, 96, 99]:
+            conditions = "storm"
+            cond_label = "Thunderstorm"
+            rain_prob = 1.0
         else:
-            temp = random.uniform(28, 38)
+            conditions = "partly_cloudy"
+            cond_label = "Partly Cloudy"
+            rain_prob = 0.0
 
-    # Visibility
-    if conditions in ["heavy_rain", "fog"]:
-        visibility = random.uniform(0.5, 2)
-    elif conditions in ["rain", "haze"]:
-        visibility = random.uniform(2, 5)
-    else:
-        visibility = random.uniform(5, 15)
+        if precip > 0:
+            rain_prob = max(rain_prob, 0.8)
 
-    # Wind
-    wind_speed = random.uniform(5, 25) if is_monsoon else random.uniform(3, 15)
+    except Exception as e:
+        print(f"Weather API error: {e}")
+        # Fallback to defaults
+        temp, humidity, rain_prob, visibility, wind_speed = 28.0, 70, 0.1, 10.0, 10.0
+        conditions, cond_label = "partly_cloudy", "Partly Cloudy"
 
     # Impact assessment
     if conditions in ["heavy_rain", "storm"]:
         travel_impact = "severe"
-        delay_multiplier = random.uniform(1.4, 2.0)
+        delay_multiplier = 1.8
     elif conditions in ["rain", "drizzle"]:
         travel_impact = "moderate"
-        delay_multiplier = random.uniform(1.1, 1.4)
+        delay_multiplier = 1.25
     elif conditions in ["haze", "fog"]:
         travel_impact = "mild"
-        delay_multiplier = random.uniform(1.05, 1.15)
+        delay_multiplier = 1.10
     else:
         travel_impact = "none"
         delay_multiplier = 1.0
 
-    condition_labels = {
-        "clear": "Clear Sky",
-        "partly_cloudy": "Partly Cloudy",
-        "cloudy": "Cloudy",
-        "overcast": "Overcast",
-        "haze": "Haze",
-        "drizzle": "Light Drizzle",
-        "rain": "Rain",
-        "heavy_rain": "Heavy Rain",
-        "storm": "Thunderstorm",
-        "fog": "Fog",
-    }
-
     return {
         "temperature": round(temp, 1),
-        "condition": condition_labels.get(conditions, conditions),
+        "condition": cond_label,
         "condition_code": conditions,
-        "rain_probability": round(rain_probability, 2),
+        "rain_probability": round(rain_prob, 2),
         "humidity": round(humidity, 1),
         "visibility_km": round(visibility, 1),
         "wind_speed_kmh": round(wind_speed, 1),

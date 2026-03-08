@@ -66,6 +66,7 @@ class TripRequest(BaseModel):
 class WeatherInfo(BaseModel):
     temperature: float
     condition: str  # clear, rain, fog, storm
+    condition_code: str # actual code like 'rain', 'heavy_rain' 
     rain_probability: float  # 0–1
     humidity: float
     visibility_km: float
@@ -102,6 +103,8 @@ class TripOption(BaseModel):
     carbon_footprint: str = "Low"
     segments: list[TripSegment] = []
     notes: str = ""
+    route_coordinates: list[list[float]] = []
+    agent_reasoning: str = ""
 
 
 class TripSegment(BaseModel):
@@ -128,6 +131,8 @@ class TripRecommendation(BaseModel):
     backup: Optional[TripOption] = None
     suggested_departure: Optional[datetime] = None
     arrival_buffer_minutes: float = 0
+    route_coordinates: list[list[float]] = []
+    agent_summary: str = ""
     created_at: datetime = Field(default_factory=datetime.now)
 
 

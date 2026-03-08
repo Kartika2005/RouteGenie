@@ -7,6 +7,7 @@ import random
 from datetime import datetime, timedelta
 
 from config.settings import METRO_BASE_FARE, METRO_FARE_PER_STATION
+from tools.maps_api import get_real_route_data
 
 # ─── Metro Lines ────────────────────────────────────────────────────
 METRO_LINES = {
@@ -95,23 +96,26 @@ def find_nearest_station(location: str) -> dict:
 def get_metro_route(origin: str, destination: str,
                     departure_time: datetime | None = None) -> dict | None:
     """
-    Get metro route between two locations.
-    Returns route info with fare, time, and stations.
+    Get metro route between two locations tied directly to OSRM geometry length.
     """
     origin_station = find_nearest_station(origin)
     dest_station = find_nearest_station(destination)
+    
+    # Real-world base context
+    route_data = get_real_route_data(origin, destination)
+    real_distance = route_data["distance_km"]
+
+    # Metro lines space stations about 1.2 to 1.5km apart
+    calculated_num_stations = max(2, int(real_distance / 1.3))
 
     if origin_station["line"] == dest_station["line"]:
         line = METRO_LINES[origin_station["line"]]
-        stations = line["stations"]
-        try:
-            start_idx = stations.index(origin_station["station"])
-            end_idx = stations.index(dest_station["station"])
-        except ValueError:
-            return None
-
-        num_stations = abs(end_idx - start_idx)
-        travel_time = num_stations * random.uniform(2.5, 3.5)
+        
+        # Override abstract list math with physical distance mapping
+        num_stations = calculated_num_stations
+        
+        # Consistent travel time (metro assumes ~35 km/h average) -> 1.7 minutes per km
+        travel_time = real_distance * 1.7
         fare = METRO_BASE_FARE + num_stations * METRO_FARE_PER_STATION
 
         # Next train timing
@@ -132,6 +136,7 @@ def get_metro_route(origin: str, destination: str,
             "line": origin_station["line"],
             "num_stations": num_stations,
             "fare": round(fare, 0),
+            "distance_km": real_distance,
             "travel_time_minutes": round(travel_time, 1),
             "wait_time_minutes": round(wait_time, 1),
             "walking_origin_minutes": origin_station["walking_minutes"],
@@ -140,11 +145,13 @@ def get_metro_route(origin: str, destination: str,
             "frequency_minutes": freq,
         }
     else:
-        # Cross-line transfer (simplified)
-        num_stations = random.randint(8, 18)
+        # Cross-line transfer
+        num_stations = calculated_num_stations
+        
         fare = METRO_BASE_FARE * 2 + num_stations * METRO_FARE_PER_STATION
-        travel_time = num_stations * 3 + 5  # +5 for transfer
+        travel_time = real_distance * 1.8 + 5  # +5 for transfer penalty
         wait_time = random.uniform(3, 8)
+        
         total_time = (
             origin_station["walking_minutes"]
             + wait_time
@@ -159,6 +166,7 @@ def get_metro_route(origin: str, destination: str,
             "line": f"{origin_station['line']} → {dest_station['line']}",
             "num_stations": num_stations,
             "fare": round(fare, 0),
+            "distance_km": real_distance,
             "travel_time_minutes": round(travel_time, 1),
             "wait_time_minutes": round(wait_time, 1),
             "walking_origin_minutes": origin_station["walking_minutes"],
@@ -167,3 +175,4 @@ def get_metro_route(origin: str, destination: str,
             "transfer_required": True,
             "frequency_minutes": 6,
         }
+

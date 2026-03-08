@@ -21,6 +21,7 @@ from agents.optimizer_agent import optimize_options
 from agents.booking_agent import store_trip
 from tools.weather import get_weather
 from tools.aqi import get_aqi
+from tools.maps_api import get_real_route_data
 from config.settings import DEFAULT_ORIGIN, DEFAULT_BUFFER_MINUTES
 
 
@@ -166,6 +167,7 @@ def plan_trip(query: TripQuery) -> TripRecommendation:
     weather = WeatherInfo(
         temperature=weather_data["temperature"],
         condition=weather_data["condition"],
+        condition_code=weather_data["condition_code"],
         rain_probability=weather_data["rain_probability"],
         humidity=weather_data["humidity"],
         visibility_km=weather_data["visibility_km"],
@@ -216,7 +218,9 @@ def plan_trip(query: TripQuery) -> TripRecommendation:
             )
 
     # Step 9: Optimize
-    cheapest, fastest, balanced, backup = optimize_options(all_options, request)
+    cheapest, fastest, balanced, backup, agent_summary = optimize_options(
+        all_options, request, weather, traffic
+    )
 
     # Step 10: Calculate suggested departure
     if request.desired_arrival:
@@ -227,6 +231,10 @@ def plan_trip(query: TripQuery) -> TripRecommendation:
     else:
         departure = None
         arrival_buffer = 0
+
+    # Step 11: Get main route geometry
+    route_data = get_real_route_data(request.origin, request.destination)
+    route_coords = route_data.get("route_coordinates", [])
 
     # Build recommendation
     recommendation = TripRecommendation(
@@ -241,6 +249,8 @@ def plan_trip(query: TripQuery) -> TripRecommendation:
         backup=backup,
         suggested_departure=departure,
         arrival_buffer_minutes=arrival_buffer,
+        route_coordinates=route_coords,
+        agent_summary=agent_summary,
     )
 
     # Store for later retrieval

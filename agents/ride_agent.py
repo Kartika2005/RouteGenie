@@ -7,6 +7,7 @@ from datetime import datetime
 
 from db.schemas import TripOption, TransportMode
 from tools.uber_api import get_ride_estimates
+from tools.maps_api import get_real_route_data
 from config.settings import RELIABILITY
 
 
@@ -38,6 +39,11 @@ def get_ride_options(origin: str, destination: str,
     Get all ride-hailing options as structured TripOptions.
     """
     raw_estimates = get_ride_estimates(origin, destination, departure_time)
+    
+    # Base route coordinates for direct drive
+    route_data = get_real_route_data(origin, destination)
+    route_coords = route_data.get("route_coordinates", [])
+    
     options = []
 
     for est in raw_estimates:
@@ -70,6 +76,7 @@ def get_ride_options(origin: str, destination: str,
             notes=f"Pickup in ~{est['eta_pickup_minutes']} min" + (
                 f" | Surge {est['surge_multiplier']}x" if est["surge_active"] else ""
             ),
+            route_coordinates=route_coords,
         )
         options.append(option)
 

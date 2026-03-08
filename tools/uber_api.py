@@ -7,7 +7,7 @@ import random
 from datetime import datetime
 
 from config.settings import RIDE_HAILING_TYPES
-from tools.maps_api import get_distance_km, get_travel_time_minutes
+from tools.maps_api import get_real_route_data
 
 
 def _get_surge_multiplier(departure_time: datetime | None = None) -> float:
@@ -39,7 +39,11 @@ def get_ride_estimates(origin: str, destination: str,
     Get fare estimates for all ride-hailing options.
     Returns list of dicts with provider, type, cost, time, surge info.
     """
-    distance = get_distance_km(origin, destination)
+    # Get real road distance and optimal driving duration from OSRM
+    route_data = get_real_route_data(origin, destination)
+    distance = route_data["distance_km"]
+    real_car_duration = route_data["duration_min"]
+    
     base_surge = _get_surge_multiplier(departure_time)
     results = []
 
@@ -48,11 +52,12 @@ def get_ride_estimates(origin: str, destination: str,
         surge = round(base_surge * random.uniform(0.9, 1.1), 2)
         surge = max(1.0, surge)
 
-        base_time = get_travel_time_minutes(distance, mode="car")
+        # Base time tied to OSRM real-world optimal path
+        base_time = real_car_duration
         if ride["type"] == "Auto":
-            base_time = get_travel_time_minutes(distance, mode="auto")
+            base_time = real_car_duration * 1.15 # Autos are slightly slower on big roads
         elif ride["type"] == "Moto":
-            base_time = get_travel_time_minutes(distance, mode="bike")
+            base_time = real_car_duration * 0.85 # Bikes weave through traffic faster
 
         # Calculate fare
         base_fare = ride["base_fare"]
